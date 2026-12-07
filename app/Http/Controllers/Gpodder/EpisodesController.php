@@ -92,7 +92,10 @@ class EpisodesController
             $deviceIdMap = $this->loadDeviceIds($valid, $userId);
 
             foreach ($valid as $action) {
-                $subscriptionId = $subByUrl[$action->podcast];
+                $subscriptionId = $subByUrl[mb_strtolower($action->podcast)] ?? null;
+                if ($subscriptionId === null) {
+                    continue;
+                }
 
                 $deviceId = null;
                 if (! empty($action->device)) {
@@ -149,12 +152,15 @@ class EpisodesController
             'updated_at' => $now,
         ], $urls));
 
-        return DB::table('subscriptions')
+        $map = [];
+        foreach (DB::table('subscriptions')
             ->where('user_id', $userId)
             ->whereIn('url', $urls)
-            ->pluck('id', 'url')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            ->get(['id', 'url']) as $row) {
+            $map[mb_strtolower($row->url)] = (int) $row->id;
+        }
+
+        return $map;
     }
 
     /**
